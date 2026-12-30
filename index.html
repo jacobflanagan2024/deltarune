@@ -1353,7 +1353,7 @@ async function startRunner() {
                         });
                     } catch (error) {
                         console.error("Error in getSaveFiles:", error);
-                        showMessageBox("Failed to retrieve save files: " + error.message);
+                        showMessageBox("Failed to retrieve save files: " + (error?.message || String(error)));
                         return [];
                     }
                 }
