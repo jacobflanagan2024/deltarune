@@ -1354,7 +1354,7 @@ async function startRunner() {
                     } catch (error) {
                         console.error("Error in getSaveFiles:", error);
                         showMessageBox("Failed to retrieve save files: " + (error?.message || String(error)));
-                        return [];
+                        throw error;
                     }
                 }
                 async function displaySaveFiles() {
@@ -1417,10 +1417,7 @@ async function startRunner() {
                         });
                     } catch (error) {
                         console.error("Error displaying save files:", error);
-                        saveFileListDiv.innerHTML = `
-                                      
-                                      
-                                      <p style="text-align: center; color: #FA1E4E;">Error loading files: ${error.message}</p>`;
+                        saveFileListDiv.textContent = "Error loading files: " + (error?.message || String(error));
                     }
                 }
                 
