@@ -1174,21 +1174,71 @@ if (!deltaruneArchives[requestedChapter]) console.warn("Unknown Deltarune chapte
                 return originalOpen.call(this, method, newUrl, ...rest);
             };
             
-            async function startRunner() {
-                if (gameArchiveChunks.length > 1) {
-                    const archiveParts = await Promise.all(gameArchiveChunks.map(async (chunkUrl) => {
-                        const response = await originalFetch(chunkUrl);
-                        if (!response.ok) throw new Error(`Unable to load archive chunk: ${chunkUrl}`);
-                        return response.arrayBuffer();
-                    }));
-                    gameUnxUrl = URL.createObjectURL(new Blob(archiveParts, { type: 'application/octet-stream' }));
-                }
 
-                const runnerScript = document.createElement("script");
-                runnerScript.src = runnerScriptUrl;
-                document.body.appendChild(runnerScript);
-                console.log("File interception is active. Starting the game...");
+async function startRunner() {
+    if (gameArchiveChunks.length > 1) {
+        const archiveParts = [];
+
+        for (let i = 0; i < gameArchiveChunks.length; i++) {
+            const chunkUrl = gameArchiveChunks[i];
+            let downloaded = false;
+
+            for (let attempt = 1; attempt <= 4; attempt++) {
+                try {
+                    console.log(`Downloading part ${i + 1}/${gameArchiveChunks.length}, attempt ${attempt}/4`);
+
+                    const response = await originalFetch(chunkUrl, {
+                        cache: "no-store"
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const data = await response.arrayBuffer();
+
+                    if (data.byteLength === 0) {
+                        throw new Error("Empty archive part");
+                    }
+
+                    archiveParts.push(data);
+                    downloaded = true;
+
+                    console.log(`Part ${i + 1} downloaded successfully`);
+                    break;
+
+                } catch (error) {
+                    console.warn(`Part ${i + 1} failed:`, error);
+
+                    if (attempt < 4) {
+                        await new Promise(resolve =>
+                            setTimeout(resolve, 2000 * attempt)
+                        );
+                    }
+                }
             }
+
+            if (!downloaded) {
+                throw new Error(`Could not download part ${i + 1}`);
+            }
+        }
+
+        console.log("Combining archive parts...");
+
+        gameUnxUrl = URL.createObjectURL(
+            new Blob(archiveParts, {
+                type: 'application/octet-stream'
+            })
+        );
+    }
+
+    const runnerScript = document.createElement("script");
+    runnerScript.src = runnerScriptUrl;
+    document.body.appendChild(runnerScript);
+
+    console.log("File interception is active. Starting the game...");
+}
+
 
             startRunner().catch((error) => {
                 console.error("Unable to prepare game archive:", error);
