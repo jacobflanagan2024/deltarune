@@ -792,6 +792,28 @@ progress[value]::-webkit-progress-value {
             var progressElement = document.getElementById("progress");
             var spinnerElement = document.getElementById("spinner");
             var canvasElement = document.getElementById("canvas");
+            // Observe graphics-context requests without changing the requested context or attributes.
+            if (canvasElement && !canvasElement.__deltaruneContextDiagnostic) {
+                canvasElement.__deltaruneContextDiagnostic = true;
+                var originalCanvasGetContext = canvasElement.getContext.bind(canvasElement);
+                canvasElement.getContext = function(type, attributes) {
+                    console.log("[Canvas diagnostic] getContext requested:", type, "attributes:", attributes || {});
+                    try {
+                        var context = originalCanvasGetContext(type, attributes);
+                        console.log("[Canvas diagnostic] getContext result:", type, context ? "SUCCESS" : "NULL");
+                        if (context && (type === "webgl" || type === "experimental-webgl" || type === "webgl2")) {
+                            console.log("[Canvas diagnostic] WebGL vendor:", context.getParameter(context.VENDOR));
+                            console.log("[Canvas diagnostic] WebGL renderer:", context.getParameter(context.RENDERER));
+                            console.log("[Canvas diagnostic] WebGL version:", context.getParameter(context.VERSION));
+                        }
+                        return context;
+                    } catch (error) {
+                        console.error("[Canvas diagnostic] getContext threw:", type, error && error.name, error && error.message);
+                        throw error;
+                    }
+                };
+                console.log("[Canvas diagnostic] hook installed; canvas size:", canvasElement.width, "x", canvasElement.height);
+            }
             var outputElement = document.getElementById("output");
             var outputContainerElement = document.getElementById("output-container");
             const messageContainerElement = document.getElementById("message-container");
