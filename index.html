@@ -588,6 +588,8 @@ progress[value]::-webkit-progress-value {
             <button class="output-button" id="fullscreen" title="Toggle Fullscreen">Toggle Fullscreen?</button>
             <button class="output-button" onclick="toggleConsole()" title="Lists emscripten/GM console output and loading progress">Toggle Console!</button>
             <button class="output-button" id="copyConsoleButton" onclick="copyConsoleOutput()" title="Copies the visible diagnostic log">Copy Console Output</button>
+            <button class="output-button" id="copyErrorsButton" onclick="copyConsoleErrors()" title="Copies warnings, errors and rejected promises only">Copy Errors Only</button>
+            <button class="output-button" id="downloadConsoleButton" onclick="downloadConsoleOutput()" title="Downloads the diagnostic log as a text file">Download Log</button>
             <button class="output-button" id="stats-button" onclick="toggleFPS()" title="Toggles the external FPS Counter">Toggle FPS Counter!</button>
             <button class="output-button" onclick="window.DeltaruneSaveManager.openSaveManager()" title="Manage your DELTARUNE save files">Save Manager!</button>
             <button class="output-button" onclick="toggleWASD()" title="Toggles Mirroring Arrow Keys to WASD for easier control">Toggle Arrow & WASD Controls!</button>
@@ -2080,6 +2082,48 @@ async function startRunner() {
                 window.addEventListener('unhandledrejection', function (event) {
                     addLine('UNHANDLED REJECTION', [event.reason]);
                 });
+
+                window.copyConsoleErrors = async function () {
+                    const errors = capturedLines.filter(function (line) {
+                        return /\\[(WARN|ERROR|WINDOW ERROR|UNHANDLED REJECTION)\\]/.test(line);
+                    });
+                    const text = errors.length ? errors.join('\\n') : 'No warnings or errors have been captured.';
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        const button = document.getElementById('copyErrorsButton');
+                        if (button) {
+                            const oldText = button.textContent;
+                            button.textContent = 'Copied!';
+                            setTimeout(function () { button.textContent = oldText; }, 1800);
+                        }
+                    } catch (error) {
+                        if (output) {
+                            output.value = text;
+                            output.style.display = 'block';
+                            output.focus();
+                            output.select();
+                        }
+                        alert('Automatic copying was blocked. Press Ctrl+C to copy the selected text.');
+                    }
+                };
+
+                window.downloadConsoleOutput = function () {
+                    const text = (output && output.value ? output.value : '') +
+                        (capturedLines.length ? '\\n--- Captured browser diagnostics ---\\n' + capturedLines.join('\\n') : '');
+                    if (!text.trim()) {
+                        alert('No console output has been captured yet. Open Toggle Console and reload the page.');
+                        return;
+                    }
+                    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'deltarune-console-log-' + new Date().toISOString().replace(/[:.]/g, '-') + '.txt';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                };
 
                 window.copyConsoleOutput = async function () {
                     const text = (output && output.value ? output.value : '') +
