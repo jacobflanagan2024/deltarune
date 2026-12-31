@@ -587,6 +587,7 @@ progress[value]::-webkit-progress-value {
         <div class="output-container" id="output-container">
             <button class="output-button" id="fullscreen" title="Toggle Fullscreen">Toggle Fullscreen?</button>
             <button class="output-button" onclick="toggleConsole()" title="Lists emscripten/GM console output and loading progress">Toggle Console!</button>
+            <button class="output-button" id="copyConsoleButton" onclick="copyConsoleOutput()" title="Copies the visible diagnostic log">Copy Console Output</button>
             <button class="output-button" id="stats-button" onclick="toggleFPS()" title="Toggles the external FPS Counter">Toggle FPS Counter!</button>
             <button class="output-button" onclick="window.DeltaruneSaveManager.openSaveManager()" title="Manage your DELTARUNE save files">Save Manager!</button>
             <button class="output-button" onclick="toggleWASD()" title="Toggles Mirroring Arrow Keys to WASD for easier control">Toggle Arrow & WASD Controls!</button>
@@ -2034,6 +2035,78 @@ async function startRunner() {
                     }
                 }
             };
+        </script>
+
+        <script>
+            // Keep a copyable record of browser and game diagnostics.
+            (function () {
+                const output = document.getElementById('output');
+                const originalMethods = {};
+                const capturedLines = [];
+                const maxLines = 3000;
+
+                function printable(value) {
+                    if (typeof value === 'string') return value;
+                    if (value instanceof Error) return value.stack || value.message;
+                    try { return JSON.stringify(value); }
+                    catch (_) { return String(value); }
+                }
+
+                function addLine(level, args) {
+                    const line = '[' + new Date().toISOString() + '] [' + level + '] ' +
+                        Array.from(args).map(printable).join(' ');
+                    capturedLines.push(line);
+                    if (capturedLines.length > maxLines) capturedLines.shift();
+                    if (output) {
+                        output.value += line + '\n';
+                        if (output.value.length > 500000) {
+                            output.value = output.value.slice(-400000);
+                        }
+                        output.scrollTop = output.scrollHeight;
+                    }
+                }
+
+                ['log', 'info', 'warn', 'error', 'debug'].forEach(function (level) {
+                    originalMethods[level] = console[level] ? console[level].bind(console) : function () {};
+                    console[level] = function () {
+                        addLine(level.toUpperCase(), arguments);
+                        originalMethods[level].apply(console, arguments);
+                    };
+                });
+
+                window.addEventListener('error', function (event) {
+                    addLine('WINDOW ERROR', [event.message, event.filename, event.lineno, event.colno]);
+                });
+                window.addEventListener('unhandledrejection', function (event) {
+                    addLine('UNHANDLED REJECTION', [event.reason]);
+                });
+
+                window.copyConsoleOutput = async function () {
+                    const text = (output && output.value ? output.value : '') +
+                        (capturedLines.length ? '\n--- Captured browser diagnostics ---\n' + capturedLines.join('\n') : '');
+                    if (!text.trim()) {
+                        alert('No console output has been captured yet. Open Toggle Console and reload the page.');
+                        return;
+                    }
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        const button = document.getElementById('copyConsoleButton');
+                        if (button) {
+                            const oldText = button.textContent;
+                            button.textContent = 'Copied!';
+                            setTimeout(function () { button.textContent = oldText; }, 1800);
+                        }
+                    } catch (error) {
+                        if (output) {
+                            output.value = text;
+                            output.style.display = 'block';
+                            output.focus();
+                            output.select();
+                        }
+                        alert('Automatic copying was blocked. The log is selected in the console box; press Ctrl+C.');
+                    }
+                };
+            })();
         </script>
 </body>
 
