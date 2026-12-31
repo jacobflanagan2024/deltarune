@@ -886,8 +886,15 @@ progress[value]::-webkit-progress-value {
                     statusElement.innerHTML = text;
                 },
                 totalDependencies: 0,
+                onRuntimeInitialized: function() {
+                    console.log("[Startup diagnostic] Emscripten runtime initialized.");
+                },
+                onAbort: function(reason) {
+                    console.error("[Startup diagnostic] Emscripten aborted:", reason);
+                },
                 monitorRunDependencies: function(left) {
                     this.totalDependencies = Math.max(this.totalDependencies, left);
+                    console.log("[Startup diagnostic] Run dependencies remaining:", left);
                     Module.setStatus(left ? "Preparing... (" + (this.totalDependencies - left) + "/" + this.totalDependencies + ")" : "All downloads complete.");
                 },
             };
