@@ -1183,9 +1183,9 @@ async function startRunner() {
             const chunkUrl = gameArchiveChunks[i];
             let downloaded = false;
 
-            for (let attempt = 1; attempt <= 4; attempt++) {
+            for (let attempt = 1; attempt <= 6; attempt++) {
                 try {
-                    console.log(`Downloading part ${i + 1}/${gameArchiveChunks.length}, attempt ${attempt}/4`);
+                    console.log(`Downloading part ${i + 1}/${gameArchiveChunks.length}, attempt ${attempt}/6`);
 
                     const response = await originalFetch(chunkUrl, {
                         cache: "no-store"
@@ -1210,16 +1210,16 @@ async function startRunner() {
                 } catch (error) {
                     console.warn(`Part ${i + 1} failed:`, error);
 
-                    if (attempt < 4) {
+                    if (attempt < 6) {
                         await new Promise(resolve =>
-                            setTimeout(resolve, 2000 * attempt)
+                            setTimeout(resolve, Math.min(1500 * attempt, 10000))
                         );
                     }
                 }
             }
 
             if (!downloaded) {
-                throw new Error(`Could not download part ${i + 1}`);
+                throw new Error(`Could not download archive part ${i + 1} after 6 attempts (${chunkUrl})`);
             }
         }
 
@@ -1242,7 +1242,29 @@ async function startRunner() {
 
             startRunner().catch((error) => {
                 console.error("Unable to prepare game archive:", error);
-                Module.setStatus("Unable to load game archive.");
+                const loadingOverlay = document.getElementById('loading-overlay');
+                const loadingSpinner = document.getElementById('spinner');
+                const loadingLog = document.getElementById('loading-log');
+
+                if (loadingOverlay) loadingOverlay.style.display = 'flex';
+                if (loadingSpinner) loadingSpinner.style.display = 'none';
+                if (loadingLog) {
+                    loadingLog.textContent = `Unable to load the game archive: ${error?.message || String(error)}`;
+
+                    const retryButton = document.createElement('button');
+                    retryButton.type = 'button';
+                    retryButton.textContent = 'Retry loading';
+                    retryButton.style.marginTop = '16px';
+                    retryButton.style.padding = '10px 16px';
+                    retryButton.style.cursor = 'pointer';
+                    retryButton.addEventListener('click', () => window.location.reload());
+                    loadingLog.appendChild(document.createElement('br'));
+                    loadingLog.appendChild(retryButton);
+                }
+
+                if (typeof Module !== 'undefined' && Module.setStatus) {
+                    Module.setStatus("Unable to load game archive.");
+                }
             });
         </script>
         
@@ -1436,7 +1458,8 @@ async function startRunner() {
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
+                    // Keep the object URL alive briefly so the browser can start the download.
+                    setTimeout(() => URL.revokeObjectURL(url), 60000);
                     showMessageBox(`File "${fileName}" downloaded.`);
                 }
                 async function deleteSaveFile(fileName) {
@@ -1471,6 +1494,29 @@ async function startRunner() {
                         return;
                     }
                     try {
+                        const existingFiles = await getSaveFiles();
+                        const existingNames = new Set(existingFiles.map(file => file.name));
+                        const incomingNames = [];
+
+                        for (let i = 0; i < files.length; i++) {
+                            const file = files[i];
+                            let fileName = (files.length === 1 && uploadFileNameInput.value.trim())
+                            ? uploadFileNameInput.value.trim()
+                            : file.name;
+                            fileName = fileName.replace(/^_savedata\//, '');
+                            fileName = fileName.replace(/^\//, '');
+                            if (fileName) incomingNames.push(`/_savedata/${fileName}`);
+                        }
+
+                        const duplicateNames = [...new Set(incomingNames.filter(name => existingNames.has(name)))];
+                        if (duplicateNames.length > 0) {
+                            const duplicateList = duplicateNames.map(name => name.replace(/^\/_savedata\//, '')).join(', ');
+                            const confirmed = await confirmBox(
+                                `These save file(s) already exist: ${duplicateList}. Replacing them may overwrite existing progress. Continue?`
+                            );
+                            if (!confirmed) return;
+                        }
+
                         const uploadPromises = [];
                         for (let i = 0; i < files.length; i++) {
                             const file = files[i];
@@ -1529,7 +1575,8 @@ async function startRunner() {
                         document.body.appendChild(a);
                         a.click();
                         document.body.removeChild(a);
-                        URL.revokeObjectURL(url);
+                        // Keep the object URL alive briefly so the browser can start the download.
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
                         showMessageBox("All save files exported to deltarune_saves.zip.");
                     } catch (error) {
                         console.error("Error exporting to ZIP:", error);
@@ -1565,9 +1612,7 @@ async function startRunner() {
                 }
                 
                 function closeSaveManager() {
-                    window.location.reload();
-                    const saveManagerModal = document.getElementById('saveManagerModal');
-                    saveManagerModal.style.display = 'none';
+                    closeSMnoreload();
                 }
                 
                 function closeSMnoreload() {
