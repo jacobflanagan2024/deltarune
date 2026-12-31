@@ -51,7 +51,8 @@
   }
 
   function repairSchema(done){
-    if(!nativeFactory || !nativeFactory.open) return done();
+    console.log("[IDB diagnostic] save database repair started");
+    if(!nativeFactory || !nativeFactory.open){console.warn("[IDB diagnostic] IndexedDB is unavailable");return done();}
 
     var req;
     try{
@@ -62,6 +63,7 @@
     }
 
     req.onerror = function(){
+      console.error("[IDB diagnostic] initial database open failed", req.error);
       console.warn("GM IDBFS save fix: unable to inspect save database", req.error);
       done();
     };
@@ -69,26 +71,32 @@
 
     req.onsuccess = function(){
       var db = req.result;
+      console.log("[IDB diagnostic] initial database open succeeded; version", db.version, "stores", Array.from(db.objectStoreNames));
       var version = db.version || 1;
       if(hasRequiredSchema(db)){
+        console.log("[IDB diagnostic] required save schema already exists");
         fixedVersion = version;
         db.close();
         return done();
       }
 
+      console.warn("[IDB diagnostic] required timestamp index missing; attempting schema upgrade");
       db.close();
       var upgradeVersion = version + 1;
       var upgrade = nativeFactory.open(dbName, upgradeVersion);
       upgrade.onupgradeneeded = createRequiredSchema;
       closeOnVersionChange(upgrade);
       upgrade.onerror = function(){
+        console.error("[IDB diagnostic] schema upgrade failed", upgrade.error);
         console.warn("GM IDBFS save fix: unable to repair save database", upgrade.error);
         done();
       };
       upgrade.onblocked = function(){
+        console.error("[IDB diagnostic] schema upgrade blocked by another open database connection");
         console.warn("GM IDBFS save fix: save database upgrade is blocked by another tab");
       };
       upgrade.onsuccess = function(){
+        console.log("[IDB diagnostic] schema upgrade succeeded; version", upgrade.result.version);
         fixedVersion = upgrade.result.version;
         upgrade.result.close();
         done();
