@@ -1233,10 +1233,25 @@ async function startRunner() {
     }
 
     const runnerScript = document.createElement("script");
-    runnerScript.src = runnerScriptUrl;
+    runnerScript.src = new URL(runnerScriptUrl, document.baseURI).href;
+    runnerScript.onload = () => {
+        console.log("Runner script loaded successfully:", runnerScript.src);
+    };
+    runnerScript.onerror = () => {
+        console.error("Failed to load runner script:", runnerScript.src);
+        const loadingOverlay = document.getElementById("loading-overlay");
+        const loadingSpinner = document.getElementById("spinner");
+        const loadingLog = document.getElementById("loading-log");
+        if (loadingOverlay) loadingOverlay.style.display = "flex";
+        if (loadingSpinner) loadingSpinner.style.display = "none";
+        if (loadingLog) {
+            loadingLog.textContent = "The game engine script could not be loaded: " + runnerScript.src;
+        }
+    };
     document.body.appendChild(runnerScript);
 
     console.log("File interception is active. Starting the game...");
+
 }
 
 
