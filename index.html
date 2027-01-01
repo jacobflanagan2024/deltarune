@@ -1195,11 +1195,70 @@ if (!deltaruneArchives[requestedChapter]) console.warn("Unknown Deltarune chapte
                 const path = (queryIndex === -1 ? url : url.slice(0, queryIndex))
                     .replace(/^\.\//, '')
                     .replace(/^\//, '');
-                if (!chapterExternalFiles.includes(path)) return url;
+                if (!chapterExternalFiles.includes(path) || path.startsWith("vid/")) return url;
                 const suffix = queryIndex === -1 ? '' : url.slice(queryIndex);
                 return `${chapterAssetPrefix}/${path}${suffix}`;
             }
             
+            // Chapter 3's GameMaker export cannot play its intro video itself.
+            // The original web port handles the runner's video warning by overlaying
+            // the matching MP4 and pausing the game until playback finishes.
+            if (activeDeltaruneChapter === "3") {
+                const originalConsoleLog = console.log.bind(console);
+                let chapter3IntroVideo = null;
+
+                console.log = function(...args) {
+                    originalConsoleLog(...args);
+
+                    const message = args.map(value => String(value)).join(" ");
+                    if (!message.includes("Videos dont work on gamemaker web export. - breadbb") || chapter3IntroVideo) {
+                        return;
+                    }
+
+                    const video = document.createElement("video");
+                    chapter3IntroVideo = video;
+                    video.src = new URL("vid/tennaIntroF1_compressed_28.mp4", document.baseURI).href;
+                    video.style.position = "absolute";
+                    video.style.inset = "0";
+                    video.style.width = "100vw";
+                    video.style.height = "100vh";
+                    video.style.objectFit = "cover";
+                    video.style.zIndex = "9999";
+                    video.style.pointerEvents = "none";
+                    video.autoplay = true;
+                    video.controls = false;
+                    video.muted = false;
+                    video.playsInline = true;
+                    video.preload = "auto";
+
+                    let finished = false;
+                    const finishVideo = () => {
+                        if (finished) return;
+                        finished = true;
+                        video.remove();
+                        chapter3IntroVideo = null;
+                        if (typeof window.GM_unpause === "function") window.GM_unpause();
+                    };
+
+                    video.addEventListener("ended", finishVideo, { once: true });
+                    video.addEventListener("error", finishVideo, { once: true });
+                    document.body.appendChild(video);
+
+                    if (typeof window.GM_pause === "function") window.GM_pause();
+
+                    const playAttempt = video.play();
+                    if (playAttempt && typeof playAttempt.catch === "function") {
+                        playAttempt.catch(() => {
+                            video.muted = true;
+                            const mutedAttempt = video.play();
+                            if (mutedAttempt && typeof mutedAttempt.catch === "function") {
+                                mutedAttempt.catch(finishVideo);
+                            }
+                        });
+                    }
+                };
+            }
+
             // --- Interception Logic ---
             // Intercept 'fetch' requests
             const originalFetch = window.fetch;
