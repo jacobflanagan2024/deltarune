@@ -175,10 +175,14 @@
   // The repository's previous root runner.wasm has a different Git blob SHA.
   var previousLocateFile = root.Module.locateFile;
   root.Module.locateFile = function(path, prefix){
+    var resolved;
     if(path === "runner.wasm"){
-      return "https://raw.githubusercontent.com/ByAlvaro19/deltarune/main/chapter3/runner.wasm";
+      resolved = "https://raw.githubusercontent.com/ByAlvaro19/deltarune/main/chapter3/runner.wasm";
+    }else{
+      resolved = previousLocateFile ? previousLocateFile(path, prefix) : (prefix || "") + path;
     }
-    return previousLocateFile ? previousLocateFile(path, prefix) : (prefix || "") + path;
+    console.log("[Chapter 3 asset resolver] locateFile:", path, "=>", resolved);
+    return resolved;
   };
   root.Module.preRun = root.Module.preRun || [];
   root.Module.preRun.push(function(){
