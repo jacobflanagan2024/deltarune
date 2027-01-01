@@ -1377,7 +1377,7 @@ async function startRunner() {
 
     const runnerScript = document.createElement("script");
     const runnerScriptUrlWithVersion = new URL(runnerScriptUrl, document.baseURI);
-    runnerScriptUrlWithVersion.searchParams.set("v", "chapter3-wasm-resolver-log-20270101");
+    runnerScriptUrlWithVersion.searchParams.set("v", "chapter3-upstream-runner-20270101");
     runnerScript.src = runnerScriptUrlWithVersion.href;
     runnerScript.onload = () => {
         console.log("Runner script loaded successfully:", runnerScript.src);
