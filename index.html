@@ -1184,7 +1184,7 @@ window.GM_CHAPTER_EXTERNAL_FILES = deltaruneChapterExternalFiles[activeDeltarune
 if (!deltaruneArchives[requestedChapter]) console.warn("Unknown Deltarune chapter; loading chapter select.", requestedChapter);
             let gameUnxUrl = window.GM_GAME_ARCHIVE || 'game.unx';
             const gameArchiveChunks = window.GM_GAME_ARCHIVE_CHUNKS || [gameUnxUrl];
-            const runnerDataUrl = window.GM_RUNNER_DATA || 'runner.data';
+            let runnerDataUrl = window.GM_RUNNER_DATA || 'runner.data';
             const runnerScriptUrl = window.GM_RUNNER_SCRIPT || 'runner.js';
             const chapterAssetPrefix = window.GM_CHAPTER_ASSET_PREFIX || '';
             const chapterExternalFiles = window.GM_CHAPTER_EXTERNAL_FILES || [];
@@ -1341,6 +1341,38 @@ async function startRunner() {
                 type: 'application/octet-stream'
             })
         );
+    }
+
+    // Chapter 3's runner package must match its runner build. The original
+    // package is published as two ordered chunks, so assemble them before startup.
+    if (activeDeltaruneChapter === "3") {
+        const runnerPackageParts = [
+            "https://raw.githubusercontent.com/ByAlvaro19/deltarune/main/chapter3/runner.data.part1",
+            "https://raw.githubusercontent.com/ByAlvaro19/deltarune/main/chapter3/runner.data.part2"
+        ];
+        const packageBuffers = [];
+        for (let i = 0; i < runnerPackageParts.length; i++) {
+            let downloaded = false;
+            for (let attempt = 1; attempt <= 4; attempt++) {
+                try {
+                    const response = await originalFetch(runnerPackageParts[i], { cache: "no-store" });
+                    if (!response.ok) throw new Error("HTTP " + response.status);
+                    const buffer = await response.arrayBuffer();
+                    if (!buffer.byteLength) throw new Error("Empty runner package part");
+                    packageBuffers.push(buffer);
+                    downloaded = true;
+                    break;
+                } catch (error) {
+                    console.warn("Chapter 3 runner package part " + (i + 1) + " failed:", error);
+                    if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 1200 * attempt));
+                }
+            }
+            if (!downloaded) throw new Error("Could not download matching Chapter 3 runner package part " + (i + 1));
+        }
+        const packageSize = packageBuffers.reduce((total, part) => total + part.byteLength, 0);
+        if (packageSize !== 24562234) throw new Error("Unexpected Chapter 3 runner package size: " + packageSize);
+        runnerDataUrl = URL.createObjectURL(new Blob(packageBuffers, { type: "application/octet-stream" }));
+        console.log("Matching Chapter 3 runner package assembled:", packageSize, "bytes");
     }
 
     const runnerScript = document.createElement("script");
