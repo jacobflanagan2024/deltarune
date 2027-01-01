@@ -1376,7 +1376,9 @@ async function startRunner() {
     }
 
     const runnerScript = document.createElement("script");
-    runnerScript.src = new URL(runnerScriptUrl, document.baseURI).href;
+    const runnerScriptUrlWithVersion = new URL(runnerScriptUrl, document.baseURI);
+    runnerScriptUrlWithVersion.searchParams.set("v", "chapter3-package-24562234");
+    runnerScript.src = runnerScriptUrlWithVersion.href;
     runnerScript.onload = () => {
         console.log("Runner script loaded successfully:", runnerScript.src);
     };
