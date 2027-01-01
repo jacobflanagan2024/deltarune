@@ -805,6 +805,26 @@ progress[value]::-webkit-progress-value {
                             console.log("[Canvas diagnostic] WebGL vendor:", context.getParameter(context.VENDOR));
                             console.log("[Canvas diagnostic] WebGL renderer:", context.getParameter(context.RENDERER));
                             console.log("[Canvas diagnostic] WebGL version:", context.getParameter(context.VERSION));
+                            if (!context.__deltaruneDrawDiagnostic) {
+                                context.__deltaruneDrawDiagnostic = true;
+                                context.__deltaruneDrawCount = 0;
+                                console.log("[Canvas diagnostic] canvas dimensions:", canvasElement.width, "x", canvasElement.height, "drawing buffer:", context.drawingBufferWidth, "x", context.drawingBufferHeight);
+                                ["clear", "drawArrays", "drawElements"].forEach(function(method) {
+                                    var originalMethod = context[method];
+                                    if (typeof originalMethod === "function") {
+                                        context[method] = function() {
+                                            context.__deltaruneDrawCount++;
+                                            if (context.__deltaruneDrawCount <= 20) console.log("[Canvas diagnostic] WebGL " + method + " call", context.__deltaruneDrawCount);
+                                            return originalMethod.apply(this, arguments);
+                                        };
+                                    }
+                                });
+                                [5000, 15000].forEach(function(delay) {
+                                    setTimeout(function() {
+                                        console.log("[Canvas diagnostic] draw calls after " + (delay / 1000) + "s:", context.__deltaruneDrawCount, "canvas:", canvasElement.width + "x" + canvasElement.height, "buffer:", context.drawingBufferWidth + "x" + context.drawingBufferHeight);
+                                    }, delay);
+                                });
+                            }
                         }
                         return context;
                     } catch (error) {
