@@ -170,6 +170,16 @@
   installProxy("msIndexedDB", root.msIndexedDB);
 
   root.Module = root.Module || {};
+
+  // Chapter 3 must use the WebAssembly binary built with its matching runner.js.
+  // The repository's previous root runner.wasm has a different Git blob SHA.
+  var previousLocateFile = root.Module.locateFile;
+  root.Module.locateFile = function(path, prefix){
+    if(path === "runner.wasm"){
+      return "https://raw.githubusercontent.com/ByAlvaro19/deltarune/main/chapter3/runner.wasm";
+    }
+    return previousLocateFile ? previousLocateFile(path, prefix) : (prefix || "") + path;
+  };
   root.Module.preRun = root.Module.preRun || [];
   root.Module.preRun.push(function(){
     var dep = "gm-idbfs-save-fix";
