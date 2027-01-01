@@ -1195,9 +1195,24 @@ if (!deltaruneArchives[requestedChapter]) console.warn("Unknown Deltarune chapte
                 const path = (queryIndex === -1 ? url : url.slice(0, queryIndex))
                     .replace(/^\.\//, '')
                     .replace(/^\//, '');
-                if (!chapterExternalFiles.includes(path) || path.startsWith("vid/")) return url;
                 const suffix = queryIndex === -1 ? '' : url.slice(queryIndex);
-                return `${chapterAssetPrefix}/${path}${suffix}`;
+                const findCaseMatch = (files, requestedPath) =>
+                    files.find(file => file.toLowerCase() === requestedPath.toLowerCase());
+
+                // The Chapter 3 runner requests several files in lowercase, but the
+                // Windows-export assets in this repository retain their original
+                // mixed/uppercase filenames. GitHub Pages is case-sensitive.
+                const chapterMatch = findCaseMatch(chapterExternalFiles, path);
+                if (chapterMatch) {
+                    if (chapterMatch.startsWith("vid/")) return chapterMatch + suffix;
+                    return `${chapterAssetPrefix}/${chapterMatch}${suffix}`;
+                }
+
+                // Shared music files also need their repository's exact filename case.
+                const sharedMatch = Array.isArray(window.GM_EXTERNAL_FILES)
+                    ? findCaseMatch(window.GM_EXTERNAL_FILES, path)
+                    : null;
+                return sharedMatch ? sharedMatch + suffix : url;
             }
             
             // Chapter 3's GameMaker export cannot play its intro video itself.
