@@ -1377,7 +1377,7 @@ async function startRunner() {
 
     const runnerScript = document.createElement("script");
     const runnerScriptUrlWithVersion = new URL(runnerScriptUrl, document.baseURI);
-    runnerScriptUrlWithVersion.searchParams.set("v", "chapter3-package-24562234");
+    runnerScriptUrlWithVersion.searchParams.set("v", "chapter3-matching-wasm-20270101");
     runnerScript.src = runnerScriptUrlWithVersion.href;
     runnerScript.onload = () => {
         console.log("Runner script loaded successfully:", runnerScript.src);
