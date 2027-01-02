@@ -1300,6 +1300,42 @@ if (!deltaruneArchives[requestedChapter]) console.warn("Unknown Deltarune chapte
                 return originalOpen.call(this, method, newUrl, ...rest);
             };
             
+            // Chapter 3 startup diagnostics: record external asset requests and
+            // failures without changing their URLs or response bodies.
+            if (activeDeltaruneChapter === "3") {
+                const interceptedFetch = window.fetch;
+                window.fetch = async function (url, ...args) {
+                    const requestUrl = typeof url === "string" ? url : (url && url.url) || String(url);
+                    try {
+                        const response = await interceptedFetch.call(this, url, ...args);
+                        console.log("[Chapter 3 request]", response.status, requestUrl);
+                        return response;
+                    } catch (error) {
+                        console.error("[Chapter 3 request failed]", requestUrl, error);
+                        throw error;
+                    }
+                };
+
+                const originalSend = XMLHttpRequest.prototype.send;
+                XMLHttpRequest.prototype.send = function (...args) {
+                    const request = this;
+                    const requestUrl = request.__chapter3RequestUrl || "(unknown URL)";
+                    request.addEventListener("loadend", function () {
+                        console.log("[Chapter 3 XHR]", request.status, requestUrl);
+                    }, { once: true });
+                    request.addEventListener("error", function () {
+                        console.error("[Chapter 3 XHR failed]", requestUrl);
+                    }, { once: true });
+                    return originalSend.apply(request, args);
+                };
+                const diagnosticOpen = XMLHttpRequest.prototype.open;
+                XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+                    this.__chapter3RequestUrl = String(url);
+                    return diagnosticOpen.call(this, method, url, ...rest);
+                };
+                console.log("[Chapter 3 diagnostic] External request tracing enabled.");
+            }
+            
 
 async function startRunner() {
     if (gameArchiveChunks.length > 1) {
